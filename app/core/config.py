@@ -1,0 +1,33 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_name: str = "NEXORA"
+    environment: str = "development"
+    database_url: str
+    auto_create_tables: bool = False
+    reservation_hold_minutes: int = 10
+    public_base_url: str = ""
+
+    codi_base_url: str = ""
+    codi_api_key: str = ""
+    codi_webhook_secret: str = ""
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        """Normaliza la URL para usar el driver psycopg (v3)."""
+        url = self.database_url
+        if url.startswith("postgres://"):
+            url = url.replace("postgres://", "postgresql+psycopg://", 1)
+        elif url.startswith("postgresql://"):
+            url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+        return url
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

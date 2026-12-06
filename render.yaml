@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: nexora
+    runtime: python
+    plan: starter            # siempre encendido (el plan free se duerme)
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTO_CREATE_TABLES
+        value: "true"
+      - key: RESERVATION_HOLD_MINUTES
+        value: "10"
+      - key: DATABASE_URL
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: CODI_BASE_URL
+        sync: false
+      - key: CODI_API_KEY
+        sync: false
+      - key: CODI_WEBHOOK_SECRET
+        sync: false
