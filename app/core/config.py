@@ -13,7 +13,9 @@ class Settings(BaseSettings):
     reservation_hold_minutes: int = 10
     public_base_url: str = ""
 
-    codi_base_url: str = ""
+    codi_base_url: str = "https://api.pey.mx"
+    codi_bank_account_id: str = ""
+    enable_test_routes: bool = False
     codi_api_key: str = ""
     codi_webhook_secret: str = ""
 

@@ -1,0 +1,10 @@
+{% if paid %}
+<div id="estado" class="mt-3 rounded bg-green-100 text-green-800 px-3 py-2">
+  ✅ Pago confirmado · transacción {{ payment.codi_transaction_id }}
+</div>
+{% else %}
+<div id="estado" class="mt-3 rounded bg-amber-100 text-amber-800 px-3 py-2"
+     hx-get="/test/pago/{{ payment.id }}/estado" hx-trigger="every 3s" hx-swap="outerHTML">
+  ⏳ Esperando el pago…
+</div>
+{% endif %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold">Prueba de cobro con CoDi</h1>
+<p class="mt-1 text-slate-600">Genera un QR de prueba (máx. $1.00 MXN) y págalo desde tu app bancaria.</p>
+<form class="mt-4 flex flex-wrap gap-2 items-end" hx-post="/test/pago/crear" hx-target="#resultado">
+  <label class="text-sm">Monto (MXN)
+    <input name="amount" value="0.01" class="block border rounded px-2 py-1 w-28">
+  </label>
+  <label class="text-sm">Concepto
+    <input name="concept" value="NEXORA prueba" maxlength="40" class="block border rounded px-2 py-1">
+  </label>
+  <button class="bg-slate-900 text-white rounded px-4 py-2">Generar QR</button>
+</form>
+<div id="resultado" class="mt-6"></div>
+{% endblock %}

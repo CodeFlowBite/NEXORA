@@ -1,0 +1,9 @@
+<div class="rounded-lg bg-white p-4 shadow inline-block">
+  {% if qr_image %}
+  <img src="data:image/png;base64,{{ qr_image }}" alt="QR CoDi" class="w-64 h-64">
+  {% else %}
+  <p class="text-sm">No se generó imagen. QR: <code class="break-all">{{ payment.qr_string }}</code></p>
+  {% endif %}
+  <p class="mt-2 text-sm text-slate-600">Monto: ${{ payment.amount }} MXN · Expira en ~10 min</p>
+  {% include "_test_status.html" %}
+</div>

@@ -154,12 +154,17 @@ class Payment(Base):
 
     id: Mapped[uuid.UUID] = _pk()
     tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
-    service_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("service_requests.id"), index=True)
+    service_request_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("service_requests.id"), index=True, nullable=True
+    )  # nulo solo en pagos de prueba
     reservation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("reservations.id"), nullable=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String(3), default="MXN")
     status: Mapped[str] = mapped_column(String(20), default=PaymentStatus.PENDING, index=True)
-    codi_reference: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
+    codi_reference: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)  # IDC del QR
+    codi_transaction_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    qr_string: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     provider_payload: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     created_at: Mapped[datetime] = _created()
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -188,6 +193,10 @@ class WebhookEvent(Base):
 
     id: Mapped[uuid.UUID] = _pk()
     provider: Mapped[str] = mapped_column(String(30), default="codi")
+    webhook_id: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
+    event_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    signature_valid: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     headers: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     body: Mapped[str | None] = mapped_column(Text, nullable=True)
     received_at: Mapped[datetime] = _created()
