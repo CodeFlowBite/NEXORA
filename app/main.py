@@ -13,6 +13,9 @@ settings = get_settings()
 async def lifespan(_: FastAPI):
     if settings.auto_create_tables:
         init_db()
+        from scripts.seed import seed  # idempotente: crea el negocio de demo si no existe
+
+        seed()
     yield
 
 

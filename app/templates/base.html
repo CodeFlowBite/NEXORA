@@ -7,6 +7,12 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script defer src="https://unpkg.com/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  <script>
+    // HTMX no muestra por defecto las respuestas 4xx/5xx; las dejamos pasar para ver el error.
+    document.addEventListener("htmx:beforeSwap", function (e) {
+      if (e.detail.xhr.status >= 400) { e.detail.shouldSwap = true; e.detail.isError = false; }
+    });
+  </script>
 </head>
 <body class="bg-slate-50 text-slate-900">
   <main class="max-w-3xl mx-auto p-6">{% block content %}{% endblock %}</main>
