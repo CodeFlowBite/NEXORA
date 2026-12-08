@@ -1,0 +1,16 @@
+{% if message %}
+  <p class="text-sm text-amber-800 bg-amber-50 rounded-lg p-2">{{ message }}</p>
+{% elif not slots %}
+  <p class="text-sm text-amber-800 bg-amber-50 rounded-lg p-2">No hay horarios disponibles ese día. Prueba con otra fecha.</p>
+{% else %}
+  <div class="grid grid-cols-2 gap-2">
+    {% for s in slots %}
+    <label class="block">
+      <input type="radio" name="slot_id" value="{{ s.id }}" required class="peer sr-only">
+      <span class="block cursor-pointer rounded-lg border p-2 text-center text-sm peer-checked:bg-slate-900 peer-checked:text-white peer-focus-visible:ring-2">
+        {{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }}
+      </span>
+    </label>
+    {% endfor %}
+  </div>
+{% endif %}

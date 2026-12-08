@@ -1,0 +1,39 @@
+<div id="estado"
+     {% if not final %}hx-get="/reservar/{{ request_id }}/estado" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}
+     class="space-y-3">
+
+  {% if status == 'CONFIRMADA' %}
+    <div class="rounded-lg border border-green-300 bg-green-50 p-4 text-green-900 text-center">
+      <p class="text-lg font-bold">✔ ¡Reserva confirmada!</p>
+      <p class="text-sm mt-1">
+        {{ service_name }}{% if day and slot %} · {{ day.strftime('%d/%m/%Y') }} · {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}{% endif %}{% if technician %} · {{ technician }}{% endif %}
+      </p>
+      <p class="text-xs mt-2">Gracias. Tu anticipo fue recibido.</p>
+    </div>
+  {% elif status == 'PAGO_SIN_RESERVA' %}
+    <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900 text-sm">
+      <p class="font-semibold">Recibimos tu pago, pero tu horario ya no estaba disponible.</p>
+      <p class="mt-1">El negocio se pondrá en contacto contigo para reagendar o devolverte el anticipo.</p>
+    </div>
+  {% elif status == 'CANCELADA' %}
+    <div class="rounded-lg border border-red-300 bg-red-50 p-4 text-red-800 text-sm">
+      No pudimos completar tu reserva. Puedes intentarlo de nuevo.
+    </div>
+  {% elif status == 'EXPIRADA' or timed_out %}
+    <div class="rounded-lg border border-slate-300 bg-slate-100 p-4 text-slate-700 text-sm">
+      <p class="font-semibold">Tiempo agotado.</p>
+      <p class="mt-1">Tu horario se liberó. No pagues este código QR. Si ya hiciste el pago, el negocio te contactará para confirmar.</p>
+    </div>
+  {% else %}
+    <div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-800 text-sm text-center">
+      Esperando tu pago… esta pantalla se actualiza sola.
+    </div>
+  {% endif %}
+
+  {% if final and status != 'CONFIRMADA' and status != 'PAGO_SIN_RESERVA' %}
+    <a href="/reservar" class="block text-center text-sm underline text-slate-700">Hacer otra reserva</a>
+  {% endif %}
+</div>
+{% if final %}
+  <div id="qr-box" hx-swap-oob="true" class="hidden"></div>
+{% endif %}

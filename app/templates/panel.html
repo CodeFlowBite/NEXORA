@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Panel · NEXORA{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold">Panel del negocio</h1>
+    {% if tenant %}<p class="text-sm text-slate-500">{{ tenant.name }}</p>{% endif %}
+  </div>
+  <form method="post" action="/panel/salir">
+    <button class="text-sm text-slate-500 underline">Salir</button>
+  </form>
+</div>
+
+{% include "_panel_alertas.html" %}
+{% include "_panel_reservas.html" %}
+{% endblock %}

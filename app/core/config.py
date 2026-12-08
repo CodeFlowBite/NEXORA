@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     codi_api_key: str = ""
     codi_webhook_secret: str = ""
 
+    # Clave de acceso al panel del negocio (/panel). Vacía = panel deshabilitado.
+    admin_key: str = ""
+    # Tope opcional del anticipo (MXN) para pruebas/demos con dinero real. Vacío = sin tope.
+    demo_max_deposit: str = ""
+
     @property
     def sqlalchemy_url(self) -> str:
         """Normaliza la URL para usar el driver psycopg (v3)."""

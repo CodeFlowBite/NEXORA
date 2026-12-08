@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models import OutboxEvent, Payment, PaymentStatus
 from app.services.codi import CodiClient, CodiError
+from app.services.reservations import PAID_WITHOUT_RESERVATION, confirm_reservation_for_payment
 
 
 def _emit(db: Session, tenant_id, aggregate_id: str, event_type: str, payload: dict) -> None:
@@ -107,5 +108,6 @@ def handle_codi_qr_payment(db: Session, payload: dict) -> str:
     payment.paid_at = datetime.fromtimestamp(paid_ts, tz=timezone.utc) if paid_ts else datetime.now(timezone.utc)
     payment.provider_payload = payload
     _emit(db, payment.tenant_id, str(payment.id), "payment.confirmed", {"payment_id": str(payment.id)})
-    # TODO (siguiente paso): confirmar la reserva (HOLD -> CONFIRMED) o marcar PAGO_SIN_RESERVA
-    return "confirmed"
+    # Confirma la reserva (HOLD -> CONFIRMED) o marca la solicitud PAGO_SIN_RESERVA.
+    outcome = confirm_reservation_for_payment(db, payment)
+    return "paid_without_reservation" if outcome == PAID_WITHOUT_RESERVATION else "confirmed"

@@ -1,0 +1,30 @@
+<div class="bg-white p-4 rounded-lg shadow space-y-3">
+  <p class="text-sm text-gray-700">
+    Hueco apartado: <strong>{{ technician }}</strong> · {{ slot_label }} · {{ day.strftime('%d/%m/%Y') }}
+  </p>
+  {% if qr_src %}
+  <img src="{{ qr_src }}" alt="QR CoDi" class="mx-auto w-56 h-56">
+  {% else %}
+  <p class="text-sm text-red-700">pey no devolvió imagen del QR.</p>
+  {% endif %}
+  <p class="text-center text-lg font-semibold">${{ amount }} MXN</p>
+  <p class="text-center text-sm text-gray-600">
+    La reserva se libera en <strong id="cuenta" data-vence="{{ expires_iso }}">--:--</strong>
+  </p>
+  <div id="estado"
+       hx-get="/test/reserva/{{ request_id }}/estado"
+       hx-trigger="load delay:1s"
+       hx-swap="outerHTML"></div>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById("cuenta");
+    if (!el) return;
+    var vence = new Date(el.dataset.vence).getTime();
+    var t = setInterval(function () {
+      var s = Math.max(0, Math.round((vence - Date.now()) / 1000));
+      el.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+      if (s === 0) clearInterval(t);
+    }, 500);
+  })();
+</script>

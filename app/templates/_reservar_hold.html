@@ -1,0 +1,42 @@
+<div class="bg-white rounded-xl shadow p-5 space-y-4">
+  <div class="text-sm text-slate-700 space-y-0.5">
+    <p class="font-semibold text-base">{{ service_name }}</p>
+    <p>{{ day.strftime('%d/%m/%Y') }} · {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</p>
+    <p>Técnico asignado: {{ technician }}</p>
+  </div>
+
+  <div id="qr-box" class="space-y-3">
+    {% if qr_src %}
+      <p class="text-center text-sm text-slate-600">Escanea este QR con la app de tu banco (CoDi) para pagar tu anticipo.</p>
+      <img src="{{ qr_src }}" alt="Código QR de CoDi" class="mx-auto w-56 h-56">
+    {% else %}
+      <p class="text-sm text-red-700 text-center">No pudimos mostrar el código QR. Vuelve a intentarlo.</p>
+    {% endif %}
+    <p class="text-center">
+      <span class="text-2xl font-bold">${{ "{:,.2f}".format(deposit) }} MXN</span><br>
+      <span class="text-xs text-slate-500">Anticipo · total del servicio ${{ "{:,.2f}".format(total) }}</span>
+    </p>
+    {% if demo_cap %}<p class="text-center text-xs text-amber-800">Modo demostración: anticipo limitado.</p>{% endif %}
+    <p class="text-center text-sm text-slate-600">
+      Tu horario está apartado por <strong id="cuenta" data-vence="{{ expires_iso }}">--:--</strong>
+    </p>
+  </div>
+
+  <div id="estado"
+       hx-get="/reservar/{{ request_id }}/estado"
+       hx-trigger="load delay:1s"
+       hx-swap="outerHTML"></div>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById("cuenta");
+    if (!el) return;
+    var vence = new Date(el.dataset.vence).getTime();
+    var t = setInterval(function () {
+      if (!document.body.contains(el)) { clearInterval(t); return; }
+      var s = Math.max(0, Math.round((vence - Date.now()) / 1000));
+      el.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+      if (s === 0) clearInterval(t);
+    }, 500);
+  })();
+</script>

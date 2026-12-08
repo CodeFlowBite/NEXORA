@@ -1,0 +1,7 @@
+<div class="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+  {% if messages|length == 1 %}
+    {{ messages[0] }}
+  {% else %}
+    <ul class="list-disc pl-5 space-y-0.5">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Reservar un servicio · NEXORA{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto">
+  <h1 class="text-2xl font-bold">Reserva tu servicio</h1>
+  <p class="text-sm text-slate-600 mt-1">
+    {{ tenant_name }}. Elige servicio, fecha y horario; paga el anticipo con CoDi y tu reserva queda confirmada.
+  </p>
+  {% if demo_cap %}
+  <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+    Modo demostración: el anticipo que se cobra se limita a ${{ demo_cap }} MXN.
+  </div>
+  {% endif %}
+
+  <div id="reserva" class="mt-5">
+    <form class="bg-white rounded-xl shadow p-5 space-y-4"
+          hx-post="/reservar/crear" hx-target="#reserva" hx-swap="innerHTML"
+          hx-disabled-elt="find button[type='submit']">
+
+      <label class="block text-sm font-medium">Servicio
+        <select name="service" required class="mt-1 w-full border rounded-lg p-2 font-normal">
+          {% for s in services %}
+          <option value="{{ s.code }}">{{ s.name }} — ${{ "{:,.2f}".format(s.total) }} (anticipo ${{ "{:,.2f}".format(s.deposit) }})</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="block text-sm font-medium">Fecha
+        <input id="fecha" type="date" name="requested_date" required
+               min="{{ min_date }}" max="{{ max_date }}" value="{{ default_date }}"
+               class="mt-1 w-full border rounded-lg p-2 font-normal">
+      </label>
+
+      <div>
+        <p class="text-sm font-medium">Horario</p>
+        <div id="franjas" class="mt-1"
+             hx-get="/reservar/franjas" hx-include="#fecha"
+             hx-trigger="load, change from:#fecha, refresh-slots from:body"
+             hx-swap="innerHTML">
+          <p class="text-sm text-slate-500">Buscando horarios…</p>
+        </div>
+      </div>
+
+      <label class="block text-sm font-medium">Nombre
+        <input name="customer_name" required minlength="2" maxlength="100" autocomplete="name"
+               class="mt-1 w-full border rounded-lg p-2 font-normal">
+      </label>
+
+      <label class="block text-sm font-medium">Teléfono (10 dígitos)
+        <input name="customer_phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="449 123 4567"
+               class="mt-1 w-full border rounded-lg p-2 font-normal">
+      </label>
+
+      <label class="block text-sm font-medium">Correo <span class="font-normal text-slate-500">(opcional)</span>
+        <input name="customer_email" type="email" maxlength="200" autocomplete="email"
+               class="mt-1 w-full border rounded-lg p-2 font-normal">
+      </label>
+
+      <label class="block text-sm font-medium">Dirección del servicio
+        <textarea name="address" required rows="2" minlength="5" maxlength="300"
+                  class="mt-1 w-full border rounded-lg p-2 font-normal"></textarea>
+      </label>
+
+      <label class="block text-sm font-medium">Notas <span class="font-normal text-slate-500">(opcional)</span>
+        <textarea name="description" rows="2" maxlength="500"
+                  class="mt-1 w-full border rounded-lg p-2 font-normal"></textarea>
+      </label>
+
+      <div id="errores" role="alert" aria-live="polite"></div>
+
+      <button type="submit"
+              class="w-full bg-slate-900 text-white rounded-lg py-2.5 font-semibold disabled:opacity-50">
+        Reservar y generar QR de pago
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

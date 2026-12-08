@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prueba de reserva — NEXORA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script>
+    // HTMX ignora por defecto las respuestas 4xx/5xx; aquí se muestran.
+    document.addEventListener("htmx:beforeSwap", function (e) {
+      if (e.detail.xhr.status >= 400) { e.detail.shouldSwap = true; e.detail.isError = false; }
+    });
+  </script>
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <main class="max-w-lg mx-auto p-6">
+    <h1 class="text-2xl font-bold">Prueba de reserva</h1>
+    <p class="text-sm text-gray-600 mt-1">
+      Flujo completo: solicitud → reserva temporal (10 min) → QR CoDi → pago → reserva confirmada.
+      Se cobra dinero real: el anticipo es de máximo ${{ max_deposit }} MXN.
+    </p>
+
+    <form class="mt-6 space-y-3 bg-white p-4 rounded-lg shadow"
+          hx-post="/test/reserva/crear" hx-target="#resultado" hx-swap="innerHTML">
+      <label class="block text-sm">Nombre
+        <input name="customer_name" required value="Cliente de prueba" class="mt-1 w-full border rounded p-2">
+      </label>
+      <label class="block text-sm">Teléfono
+        <input name="customer_phone" required value="4490000000" class="mt-1 w-full border rounded p-2">
+      </label>
+      <label class="block text-sm">Servicio
+        <input name="service_type" value="Mantenimiento" class="mt-1 w-full border rounded p-2">
+      </label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block text-sm">Fecha
+          <input type="date" name="requested_date" required value="{{ default_date }}" class="mt-1 w-full border rounded p-2">
+        </label>
+        <label class="block text-sm">Franja
+          <select name="slot_id" class="mt-1 w-full border rounded p-2">
+            <option value="">Cualquiera</option>
+            {% for s in slots %}
+            <option value="{{ s.id }}">{{ s.label }} ({{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }})</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <label class="block text-sm">Anticipo (MXN)
+        <input name="deposit" value="1.00" inputmode="decimal" class="mt-1 w-full border rounded p-2">
+      </label>
+      <button class="w-full bg-indigo-600 text-white rounded p-2 font-semibold hover:bg-indigo-700">
+        Reservar y generar QR
+      </button>
+    </form>
+
+    <div id="resultado" class="mt-6"></div>
+  </main>
+</body>
+</html>
