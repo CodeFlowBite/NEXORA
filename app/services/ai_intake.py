@@ -23,7 +23,12 @@ from app.services.pricing import SERVICES
 logger = logging.getLogger(__name__)
 
 MAX_TEXT = 1000
-MAX_OUTPUT_TOKENS = 800
+# Tope de palabras de la respuesta de la IA. Medido: respuesta típica ~30 palabras, caso largo
+# realista ~87, techo teórico con los límites de cada campo ~117. 120 no rechaza nada legítimo
+# y corta cualquier respuesta más larga (charla, poemas, texto fuera del JSON).
+MAX_RESPONSE_WORDS = 120
+DESCRIPTION_MAX = 200
+MAX_OUTPUT_TOKENS = 2048  # holgura: los modelos Gemini 3 gastan parte en razonar
 OFF_TOPIC_MESSAGE = (
     "Solo puedo ayudarte a reservar un servicio a domicilio. "
     "Cuéntame qué necesitas, cuándo y dónde."
@@ -136,7 +141,7 @@ Responde SOLO un objeto JSON con estas claves (usa null si el dato no aparece; N
 - "customer_phone": teléfono, solo dígitos.
 - "customer_email": correo.
 - "address": dirección donde se hará el servicio.
-- "description": detalles del problema que el técnico deba saber (breve)."""
+- "description": detalles del problema que el técnico deba saber (máximo 25 palabras)."""
 
 
 # ---------------------------------------------------------------- validación
@@ -202,7 +207,7 @@ def validate(data: dict, slots: list[SlotInfo]) -> Intake:
     intake.customer_phone = _str(data.get("customer_phone"), 30)
     intake.customer_email = _str(data.get("customer_email"), 200)
     intake.address = _str(data.get("address"), 300)
-    intake.description = _str(data.get("description"), 500)
+    intake.description = _str(data.get("description"), DESCRIPTION_MAX)
 
     for key in LABELS:
         value = {"slot": intake.slot_id}.get(key, getattr(intake, key, None))
@@ -224,4 +229,9 @@ def interpret_request(
         raise AIError("Cuéntame un poco más: qué servicio necesitas, cuándo y dónde.")
     text = text[:MAX_TEXT]
     raw = llm(build_system_prompt(today, slots), f"<mensaje>\n{text}\n</mensaje>")
+    words = len((raw or "").split())
+    if words > MAX_RESPONSE_WORDS:
+        # Una extracción legítima nunca llega aquí: la IA se salió de su tarea.
+        logger.warning("Respuesta de la IA descartada por longitud: %s palabras (máx. %s)", words, MAX_RESPONSE_WORDS)
+        raise AIError("No pude interpretar tu mensaje. Intenta de nuevo o usa el formulario.")
     return validate(_parse_json(raw), slots)

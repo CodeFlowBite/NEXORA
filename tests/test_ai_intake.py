@@ -162,3 +162,44 @@ def test_error_del_proveedor_se_registra_con_codigo_y_sin_exponerlo(monkeypatch,
         ai_intake.call_llm("s", "u")
     assert "status=403" in caplog.text and "API key not valid" in caplog.text
     assert "secreta-123" not in caplog.text and "403" not in str(exc.value)
+
+
+def _words(text):
+    return len(text.split())
+
+
+def test_el_techo_legitimo_cabe_en_el_tope():
+    """Con los límites de cada campo, la respuesta más larga posible no se rechaza."""
+    def pal(n):
+        return " ".join(["abcde"] * (n // 6))
+
+    peor = {
+        "es_solicitud": True, "service": "instalacion_minisplit", "requested_date": "2026-12-11",
+        "slot": "09:00-11:00", "customer_email": "ana.perez.gonzalez@correo-ejemplo.com.mx",
+        "customer_name": pal(100), "customer_phone": "449 123 45 67", "address": pal(300),
+        "description": pal(ai_intake.DESCRIPTION_MAX),
+    }
+    raw = json.dumps(peor, ensure_ascii=False, indent=2)
+    assert _words(raw) <= ai_intake.MAX_RESPONSE_WORDS
+    assert interpret_request(TEXT, today=TODAY, slots=SLOTS, llm=lambda s, u: raw).complete
+
+
+def test_respuesta_demasiado_larga_se_descarta(caplog):
+    larga = json.dumps({**FULL, "description": " ".join(["palabra"] * 130)})
+    with caplog.at_level("WARNING"), pytest.raises(AIError):
+        interpret_request(TEXT, today=TODAY, slots=SLOTS, llm=lambda s, u: larga)
+    assert "descartada por longitud" in caplog.text
+
+
+def test_charla_larga_fuera_del_json_se_descarta():
+    charla = "Claro, con gusto. " + "los gatos duermen al sol y sueñan con el mar " * 15 + json.dumps(FULL)
+    with pytest.raises(AIError):
+        interpret_request(TEXT, today=TODAY, slots=SLOTS, llm=lambda s, u: charla)
+
+
+def test_respuesta_en_el_limite_exacto_pasa():
+    base = json.dumps({**FULL, "description": "x"})
+    extra = ai_intake.MAX_RESPONSE_WORDS - _words(base)
+    raw = json.dumps({**FULL, "description": " ".join(["x"] * (extra + 1))})
+    assert _words(raw) == ai_intake.MAX_RESPONSE_WORDS
+    assert interpret_request(TEXT, today=TODAY, slots=SLOTS, llm=lambda s, u: raw).complete
