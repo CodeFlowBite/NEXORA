@@ -56,6 +56,13 @@ class PaymentStatus:
     EXPIRED = "EXPIRED"
 
 
+class WorkOrderStatus:
+    PROGRAMADA = "PROGRAMADA"
+    EN_CURSO = "EN_CURSO"
+    COMPLETADA = "COMPLETADA"
+    CANCELADA = "CANCELADA"
+
+
 def _pk() -> Mapped[uuid.UUID]:
     return mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
 
@@ -168,6 +175,33 @@ class Payment(Base):
     provider_payload: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     created_at: Mapped[datetime] = _created()
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WorkOrder(Base):
+    """Hoja de trabajo: se genera cuando el anticipo se confirma y la reserva queda CONFIRMED.
+
+    Guarda una copia (snapshot) de los datos que el técnico necesita, para que la hoja no
+    cambie si después se edita la solicitud. Una sola hoja por solicitud.
+    """
+
+    __tablename__ = "work_orders"
+
+    id: Mapped[uuid.UUID] = _pk()
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
+    folio: Mapped[str] = mapped_column(String(20), unique=True)
+    service_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("service_requests.id"), unique=True)
+    reservation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reservations.id"))
+    payment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("payments.id"), nullable=True)
+    technician_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("technicians.id"))
+    slot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("time_slots.id"))
+    scheduled_date: Mapped[date] = mapped_column(Date)
+    service_type: Mapped[str] = mapped_column(String(100))
+    customer_name: Mapped[str] = mapped_column(String(200))
+    customer_phone: Mapped[str] = mapped_column(String(30))
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default=WorkOrderStatus.PROGRAMADA, index=True)
+    created_at: Mapped[datetime] = _created()
 
 
 class OutboxEvent(Base):

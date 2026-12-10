@@ -6,6 +6,11 @@
   <p class="text-sm text-slate-600 mt-1">
     {{ tenant_name }}. Elige servicio, fecha y horario; paga el anticipo con CoDi y tu reserva queda confirmada.
   </p>
+  {% if simulation %}
+  <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+    Modo simulación: el pago no usa CoDi real. Al reservar verás un botón para simular el pago.
+  </div>
+  {% endif %}
   {% if demo_cap %}
   <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
     Modo demostración: el anticipo que se cobra se limita a ${{ demo_cap }} MXN.

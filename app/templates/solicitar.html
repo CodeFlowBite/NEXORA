@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Pide tu servicio · NEXORA{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto">
+  <h1 class="text-2xl font-bold">¿Qué servicio necesitas?</h1>
+  <p class="text-sm text-slate-600 mt-1">
+    {{ tenant_name }}. Cuéntanos con tus palabras qué necesitas, cuándo y dónde; revisamos que haya técnico disponible y apartamos tu horario.
+  </p>
+  {% if simulation %}
+  <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+    Modo simulación: el pago no es real. Al reservar verás un botón para pagar el anticipo de prueba.
+  </div>
+  {% endif %}
+  {% if not ai_ready %}
+  <div class="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+    El asistente no está configurado. Usa el <a class="underline" href="/reservar">formulario de reserva</a>.
+  </div>
+  {% endif %}
+
+  <div id="reserva" class="mt-5">
+    <form class="bg-white rounded-xl shadow p-5 space-y-4"
+          hx-post="/solicitar/interpretar" hx-target="#reserva" hx-swap="innerHTML"
+          hx-disabled-elt="find button[type='submit']" hx-indicator="#cargando">
+      <label class="block text-sm font-medium">Tu petición
+        <textarea name="mensaje" required rows="6" minlength="10" maxlength="1000"
+                  placeholder="Ej.: Soy Ana Pérez, necesito mantenimiento a mi aire acondicionado el viernes a las 10 de la mañana en Av. Universidad 123, col. Centro. Mi teléfono es 449 123 4567."
+                  class="mt-1 w-full border rounded-lg p-2 font-normal"></textarea>
+      </label>
+
+      <div id="errores" role="alert" aria-live="polite"></div>
+
+      <button type="submit"
+              class="w-full bg-slate-900 text-white rounded-lg py-2.5 font-semibold disabled:opacity-50">
+        Enviar petición
+      </button>
+      <p id="cargando" class="htmx-indicator text-center text-sm text-slate-500">Revisando tu petición…</p>
+    </form>
+    <p class="text-center text-sm text-slate-500 mt-3">¿Prefieres el formulario? <a class="underline" href="/reservar">Reserva aquí</a>.</p>
+  </div>
+</div>
+{% endblock %}

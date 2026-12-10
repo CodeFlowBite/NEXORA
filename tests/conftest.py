@@ -20,3 +20,4 @@ def _entorno_aislado(monkeypatch):
     monkeypatch.setattr(settings, "demo_max_deposit", "")   # sin tope de anticipo
     monkeypatch.setattr(settings, "admin_key", "")          # sin clave del panel
     monkeypatch.setattr(settings, "auto_create_tables", False)  # el lifespan no crea tablas ni siembra
+    monkeypatch.setattr(settings, "enable_payment_simulation", False)  # sin simulación de pagos

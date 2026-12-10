@@ -16,15 +16,18 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.templates import templates
 from app.models import (
+    Payment,
+    PaymentStatus,
     RequestStatus,
     Reservation,
+    ReservationStatus,
     ServiceRequest,
     Technician,
     Tenant,
@@ -35,6 +38,8 @@ from app.services.capacity import as_aware
 from app.services.capacity_db import find_capacity_for_day
 from app.services.codi import CodiError
 from app.services.pricing import SERVICES, UnknownServiceError, get_service, quote
+from app.services.simulation import SimulationError, simulate_payment, simulation_enabled
+from app.services.work_orders import get_work_order
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +47,7 @@ router = APIRouter(prefix="/reservar", tags=["cliente"])
 
 DEMO_SLUG = "demo-mantenimiento"
 MAX_DAYS_AHEAD = 30
+MAX_ACTIVE_HOLDS_PER_PHONE = 2  # reservas esperando pago al mismo tiempo, por teléfono
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 FINAL_STATUSES = (
     RequestStatus.CONFIRMADA,
@@ -51,7 +57,7 @@ FINAL_STATUSES = (
 )
 
 # Si el formulario falla, el error se muestra bajo el botón sin perder lo escrito.
-_ERROR_HEADERS = {"HX-Retarget": "#errores", "HX-Reswap": "innerHTML"}
+_FORM_ERRORS = "#errores"
 
 
 def _now() -> datetime:
@@ -77,13 +83,19 @@ def _effective_deposit(deposit: Decimal) -> Decimal:
     return min(deposit, cap) if cap is not None else deposit
 
 
-def _fail(request: Request, messages: list[str], status_code: int = 422, extra_headers: dict | None = None):
+def _fail(
+    request: Request,
+    messages: list[str],
+    status_code: int = 422,
+    extra_headers: dict | None = None,
+    target: str = _FORM_ERRORS,
+):
     return templates.TemplateResponse(
         request,
         "_reservar_error.html",
         {"messages": messages},
         status_code=status_code,
-        headers={**_ERROR_HEADERS, **(extra_headers or {})},
+        headers={"HX-Retarget": target, "HX-Reswap": "innerHTML", **(extra_headers or {})},
     )
 
 
@@ -103,6 +115,21 @@ def _date_problem(day: date, today: date) -> str | None:
     if day > today + timedelta(days=MAX_DAYS_AHEAD):
         return f"Solo se puede reservar con hasta {MAX_DAYS_AHEAD} días de anticipación."
     return None
+
+
+def _active_holds_for_phone(db: Session, tenant_id, phone: str, now: datetime) -> int:
+    """Reservas de este teléfono que siguen esperando pago (HOLD vigente)."""
+    return db.scalar(
+        select(func.count())
+        .select_from(Reservation)
+        .join(ServiceRequest, Reservation.service_request_id == ServiceRequest.id)
+        .where(
+            Reservation.tenant_id == tenant_id,
+            ServiceRequest.customer_phone == phone,
+            Reservation.status == ReservationStatus.HOLD,
+            or_(Reservation.expires_at.is_(None), Reservation.expires_at > now),
+        )
+    ) or 0
 
 
 def _free_slots(db: Session, tenant: Tenant, day: date, now: datetime) -> list[TimeSlot]:
@@ -139,6 +166,7 @@ def formulario(request: Request, db: Session = Depends(get_db)):
             "max_date": (today + timedelta(days=MAX_DAYS_AHEAD)).isoformat(),
             "default_date": (today + timedelta(days=1)).isoformat(),
             "demo_cap": _demo_cap(),
+            "simulation": simulation_enabled(),
         },
     )
 
@@ -229,6 +257,16 @@ def crear(
     if errors:
         return _fail(request, errors)
 
+    if _active_holds_for_phone(db, tenant.id, phone, now) >= MAX_ACTIVE_HOLDS_PER_PHONE:
+        return _fail(
+            request,
+            [
+                f"Ya tienes {MAX_ACTIVE_HOLDS_PER_PHONE} reservas esperando pago. "
+                "Págalas o espera unos minutos a que venzan para apartar otro horario."
+            ],
+            status_code=429,
+        )
+
     try:
         result = create_request_with_hold(
             db,
@@ -243,6 +281,7 @@ def crear(
             requested_slot_id=slot.id,
             deposit_amount=_effective_deposit(q.deposit_amount),
             amount_total=q.amount_total,
+            concept=q.service.concept,
         )
     except NoCapacityError:
         return _fail(
@@ -283,18 +322,14 @@ def crear(
             "day": day,
             "expires_iso": as_aware(reservation.expires_at).isoformat(),
             "demo_cap": _demo_cap(),
+            "simulation": simulation_enabled(),
         },
     )
 
 
 # ---------------------------------------------------------------- estado
 
-@router.get("/{request_id}/estado", response_class=HTMLResponse)
-def estado(request: Request, request_id: str, db: Session = Depends(get_db)):
-    try:
-        rid = uuid.UUID(request_id)
-    except ValueError:
-        return _fail(request, ["Solicitud no encontrada."], status_code=404)
+def _estado_response(request: Request, db: Session, rid: uuid.UUID):
     sr = db.get(ServiceRequest, rid)
     if sr is None:
         return _fail(request, ["Solicitud no encontrada."], status_code=404)
@@ -310,7 +345,7 @@ def estado(request: Request, request_id: str, db: Session = Depends(get_db)):
         service_name = get_service(sr.service_type).name
     except UnknownServiceError:
         service_name = sr.service_type
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request,
         "_reservar_estado.html",
         {
@@ -324,3 +359,60 @@ def estado(request: Request, request_id: str, db: Session = Depends(get_db)):
             "service_name": service_name,
         },
     )
+    # Reserva confirmada: se añade la hoja de trabajo y el aviso al cliente tras el estado.
+    work_order = get_work_order(db, rid) if sr.status == RequestStatus.CONFIRMADA else None
+    if work_order is None:
+        return response
+    extra = templates.get_template("_reservar_hoja.html").render(
+        {
+            "folio": work_order.folio,
+            "service_name": service_name,
+            "day": work_order.scheduled_date,
+            "slot": slot,
+            "technician": technician.name if technician else None,
+            "address": work_order.address,
+        }
+    )
+    headers = {k: v for k, v in response.headers.items() if k.lower() not in ("content-length", "content-type")}
+    return HTMLResponse(response.body.decode("utf-8") + extra, status_code=response.status_code, headers=headers)
+
+
+@router.get("/{request_id}/estado", response_class=HTMLResponse)
+def estado(request: Request, request_id: str, db: Session = Depends(get_db)):
+    try:
+        rid = uuid.UUID(request_id)
+    except ValueError:
+        return _fail(request, ["Solicitud no encontrada."], status_code=404)
+    return _estado_response(request, db, rid)
+
+
+# ---------------------------------------------------------------- simulación de pago (solo demos)
+
+@router.post("/{request_id}/simular-pago", response_class=HTMLResponse)
+def simular_pago(request: Request, request_id: str, db: Session = Depends(get_db)):
+    """Botón 'Simular pago': entra por el mismo camino que el webhook real (ver services/simulation.py)."""
+    target = "#sim-error"
+    if not simulation_enabled():
+        return _fail(request, ["No disponible."], status_code=404, target=target)
+    try:
+        rid = uuid.UUID(request_id)
+    except ValueError:
+        return _fail(request, ["Solicitud no encontrada."], status_code=404, target=target)
+    payment = db.scalar(
+        select(Payment)
+        .where(
+            Payment.service_request_id == rid,
+            Payment.status.in_([PaymentStatus.PENDING, PaymentStatus.CONFIRMED]),
+        )
+        .order_by(Payment.created_at.desc())
+    )
+    if payment is None:
+        return _fail(request, ["No hay un pago pendiente para esta solicitud."], status_code=404, target=target)
+    try:
+        simulate_payment(db, payment.id)
+    except SimulationError as exc:
+        return _fail(request, [str(exc)], status_code=409, target=target)
+    except Exception:
+        logger.exception("Error al simular el pago")
+        return _fail(request, ["No se pudo simular el pago."], status_code=500, target=target)
+    return _estado_response(request, db, rid)

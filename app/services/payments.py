@@ -10,6 +10,8 @@ from app.core.config import get_settings
 from app.models import OutboxEvent, Payment, PaymentStatus
 from app.services.codi import CodiClient, CodiError
 from app.services.reservations import PAID_WITHOUT_RESERVATION, confirm_reservation_for_payment
+from app.services.simulation import SimulatedCodiClient
+from app.services.work_orders import create_work_order_for_payment
 
 
 def _emit(db: Session, tenant_id, aggregate_id: str, event_type: str, payload: dict) -> None:
@@ -22,6 +24,13 @@ def _emit(db: Session, tenant_id, aggregate_id: str, event_type: str, payload: d
             payload=payload,
         )
     )
+
+
+def _qr_client():
+    """Cliente de pey; el simulado solo si ENABLE_PAYMENT_SIMULATION=true (demos)."""
+    if getattr(get_settings(), "enable_payment_simulation", False):
+        return SimulatedCodiClient()
+    return CodiClient()
 
 
 def create_codi_qr_payment(
@@ -51,7 +60,7 @@ def create_codi_qr_payment(
     db.flush()  # genera payment.id
 
     try:
-        data = CodiClient().create_qr(
+        data = _qr_client().create_qr(
             amount=amount,
             concept=concept,
             expiration=expiration,
@@ -110,4 +119,8 @@ def handle_codi_qr_payment(db: Session, payload: dict) -> str:
     _emit(db, payment.tenant_id, str(payment.id), "payment.confirmed", {"payment_id": str(payment.id)})
     # Confirma la reserva (HOLD -> CONFIRMED) o marca la solicitud PAGO_SIN_RESERVA.
     outcome = confirm_reservation_for_payment(db, payment)
-    return "paid_without_reservation" if outcome == PAID_WITHOUT_RESERVATION else "confirmed"
+    if outcome == PAID_WITHOUT_RESERVATION:
+        return "paid_without_reservation"
+    # Reserva confirmada: genera la hoja de trabajo y deja la notificación al cliente.
+    create_work_order_for_payment(db, payment)
+    return "confirmed"

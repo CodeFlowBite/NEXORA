@@ -6,7 +6,9 @@
   </div>
 
   <div id="qr-box" class="space-y-3">
-    {% if qr_src %}
+    {% if simulation %}
+      {# Modo prueba: sin QR; el botón "Pagar" aparece más abajo. #}
+    {% elif qr_src %}
       <p class="text-center text-sm text-slate-600">Escanea este QR con la app de tu banco (CoDi) para pagar tu anticipo.</p>
       <img src="{{ qr_src }}" alt="Código QR de CoDi" class="mx-auto w-56 h-56">
     {% else %}
@@ -20,6 +22,18 @@
     <p class="text-center text-sm text-slate-600">
       Tu horario está apartado por <strong id="cuenta" data-vence="{{ expires_iso }}">--:--</strong>
     </p>
+    {% if simulation %}
+    <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2 text-center">
+      <p class="text-xs font-semibold text-amber-900">MODO PRUEBA · no se hace ningún cobro real</p>
+      <button type="button"
+              class="w-full rounded-lg bg-amber-500 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              hx-post="/reservar/{{ request_id }}/simular-pago" hx-target="#estado" hx-swap="outerHTML"
+              hx-disabled-elt="this">
+        Pagar anticipo
+      </button>
+      <div id="sim-error" role="alert"></div>
+    </div>
+    {% endif %}
   </div>
 
   <div id="estado"

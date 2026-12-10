@@ -1,0 +1,10 @@
+<div class="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-2" role="status">
+  <p class="text-sm font-semibold text-emerald-900">Hoja de trabajo generada · folio {{ folio }}</p>
+  <div class="text-sm text-emerald-900 space-y-0.5">
+    <p>{{ service_name }}</p>
+    <p>{{ day.strftime('%d/%m/%Y') }}{% if slot %} · {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}{% endif %}</p>
+    {% if technician %}<p>Técnico: {{ technician }}</p>{% endif %}
+    {% if address %}<p>Dirección: {{ address }}</p>{% endif %}
+  </div>
+  <p class="text-xs text-emerald-800">Te avisamos que tu servicio quedó programado. Guarda tu folio.</p>
+</div>

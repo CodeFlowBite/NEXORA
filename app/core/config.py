@@ -23,6 +23,19 @@ class Settings(BaseSettings):
     admin_key: str = ""
     # Tope opcional del anticipo (MXN) para pruebas/demos con dinero real. Vacío = sin tope.
     demo_max_deposit: str = ""
+    # Solo demos: el QR se genera sin llamar a pey y aparece un botón "Simular pago".
+    # Apagado por defecto. Nunca debe usarse para cobrar de verdad.
+    enable_payment_simulation: bool = False
+
+    # IA que estructura la petición del cliente (/solicitar). Cualquier proveedor con API
+    # compatible con "chat/completions" de OpenAI (OpenAI, Gemini, Groq...). Sin clave o
+    # sin modelo, /solicitar responde que no está disponible y /reservar sigue funcionando.
+    ai_api_key: str = ""
+    ai_base_url: str = "https://api.openai.com/v1"
+    ai_model: str = ""
+    # "none" (default): el prompt pide JSON y el código lo valida; funciona en cualquier proveedor.
+    # "json_object": además envía response_format=json_object (OpenAI y similares; Gemini puede rechazarlo).
+    ai_json_mode: str = "none"
 
     @property
     def sqlalchemy_url(self) -> str:

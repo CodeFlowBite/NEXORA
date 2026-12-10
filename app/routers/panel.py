@@ -22,12 +22,20 @@ from app.core.templates import templates
 from app.models import (
     OutboxEvent,
     Payment,
+    PaymentStatus,
     Reservation,
     ReservationStatus,
     ServiceRequest,
     Technician,
     Tenant,
     TimeSlot,
+)
+from app.services.simulation import (
+    SIM_PREFIX,
+    SimulationError,
+    on_time_paid_at,
+    simulate_payment,
+    simulation_enabled,
 )
 
 router = APIRouter(prefix="/panel", tags=["panel"])
@@ -258,6 +266,55 @@ def _reservations_context(db: Session, fecha: str | None) -> dict:
     }
 
 
+# ---------------------------------------------------------------- simulación de pagos (solo demos)
+
+def _reservation_label(res: Reservation | None, now: datetime, tz: tzinfo) -> tuple[str, str]:
+    """(texto, tono) del estado de la reserva ligada a un pago pendiente."""
+    if res is None:
+        return "Sin reserva", "gray"
+    if res.status == ReservationStatus.HOLD:
+        if res.expires_at is not None and _as_utc(res.expires_at) <= now:
+            return "Reserva vencida", "red"
+        return f"Reserva vigente (vence {_fmt(res.expires_at, tz)[-5:]})", "green"
+    if res.status == ReservationStatus.EXPIRED:
+        return "Reserva expirada", "red"
+    if res.status == ReservationStatus.CANCELLED:
+        return "Reserva cancelada", "gray"
+    return res.status, "gray"
+
+
+def _simulation_context(db: Session) -> dict:
+    if not simulation_enabled():
+        return {"simulation": False, "sim_rows": []}
+    tenant = _current_tenant(db)
+    tz = _tenant_tz(tenant) if tenant else timezone(timedelta(hours=-6))
+    now = datetime.now(timezone.utc)
+    rows = db.execute(
+        select(Payment, ServiceRequest, Reservation)
+        .join(ServiceRequest, Payment.service_request_id == ServiceRequest.id)
+        .outerjoin(Reservation, Payment.reservation_id == Reservation.id)
+        .where(Payment.status == PaymentStatus.PENDING, Payment.codi_reference.startswith(SIM_PREFIX))
+        .order_by(Payment.created_at.desc())
+        .limit(10)
+    ).all()
+    sim_rows = []
+    for payment, sr, res in rows:
+        label, tone = _reservation_label(res, now, tz)
+        sim_rows.append(
+            {
+                "payment_id": payment.id,
+                "customer": sr.customer_name,
+                "phone": sr.customer_phone,
+                "service": _service_name(sr.service_type),
+                "amount": payment.amount,
+                "reservation_label": label,
+                "tone": tone,
+                "can_pay_on_time": res is not None and res.expires_at is not None,
+            }
+        )
+    return {"simulation": True, "sim_rows": sim_rows}
+
+
 # ---------------------------------------------------------------- rutas: sesión
 
 @router.get("/login", response_class=HTMLResponse)
@@ -294,7 +351,7 @@ def logout():
 
 @router.get("", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
 def panel(request: Request, fecha: str | None = None, db: Session = Depends(get_db)):
-    context = {**_alerts_context(db), **_reservations_context(db, fecha)}
+    context = {**_alerts_context(db), **_reservations_context(db, fecha), **_simulation_context(db)}
     return templates.TemplateResponse(request, "panel.html", context)
 
 
@@ -317,3 +374,29 @@ def mark_attended(event_id: uuid.UUID, request: Request, db: Session = Depends(g
 @router.get("/reservas", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
 def reservations_partial(request: Request, fecha: str | None = None, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, "_panel_reservas.html", _reservations_context(db, fecha))
+
+
+@router.get("/simulacion", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
+def simulation_partial(request: Request, db: Session = Depends(get_db)):
+    # Con la simulación apagada devuelve la sección vacía (no un error) para que el refresco no ensucie la pantalla.
+    return templates.TemplateResponse(request, "_panel_simulacion.html", _simulation_context(db))
+
+
+@router.post("/simulacion/{payment_id}/pagar", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
+def simulate_payment_route(
+    payment_id: uuid.UUID, request: Request, modo: str = Form("ahora"), db: Session = Depends(get_db)
+):
+    """'ahora': el pago ocurre con la hora actual (si la reserva ya venció, es un pago tardío).
+    'a_tiempo': el cliente pagó dentro del plazo pero el aviso de pey llegó tarde."""
+    if not simulation_enabled():
+        raise HTTPException(status_code=404, detail="No disponible")
+    try:
+        payment = db.get(Payment, payment_id)
+        paid_at = on_time_paid_at(db, payment) if modo == "a_tiempo" and payment else None
+        simulate_payment(db, payment_id, paid_at=paid_at)
+    except SimulationError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    # El evento avisa a las alertas y a las reservas para que se refresquen al instante.
+    return templates.TemplateResponse(
+        request, "_panel_simulacion.html", _simulation_context(db), headers={"HX-Trigger": "refresh-panel"}
+    )

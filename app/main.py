@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.init_db import init_db
-from app.routers import health, pages, panel, reservar, test_payments, test_reservas, webhooks
+from app.routers import health, pages, panel, reservar, solicitar, test_payments, test_reservas, webhooks
 from app.services.capacity_db import expire_stale_holds
 
 logger = logging.getLogger(__name__)
@@ -46,6 +46,8 @@ async def _expire_holds_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if settings.enable_payment_simulation:
+        logger.warning("MODO SIMULACIÓN DE PAGOS ACTIVO: los cobros no usan CoDi real.")
     if settings.auto_create_tables:
         init_db()
         from scripts.seed import seed  # idempotente: crea el negocio de demo si no existe
@@ -66,6 +68,7 @@ app.include_router(webhooks.router)
 app.include_router(pages.router)
 app.include_router(panel.router)
 app.include_router(reservar.router)
+app.include_router(solicitar.router)
 
 if settings.enable_test_routes:
     app.include_router(test_payments.router)

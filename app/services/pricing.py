@@ -21,14 +21,20 @@ class Service:
     code: str          # se guarda en service_requests.service_type
     name: str          # texto que ve el cliente
     price: Decimal     # precio total en MXN
+    bank_label: str = ""  # etiqueta corta, sin acentos, para el concepto del cobro en el banco
+
+    @property
+    def concept(self) -> str:
+        """Concepto del cobro CoDi (máx. 40 caracteres)."""
+        return f"Anticipo {self.bank_label or self.name}"[:40]
 
 
 SERVICES: tuple[Service, ...] = (
-    Service("mant_aire", "Mantenimiento de aire acondicionado", Decimal("850.00")),
-    Service("instalacion_minisplit", "Instalación de minisplit", Decimal("2500.00")),
-    Service("plomeria_fugas", "Reparación de fugas de plomería", Decimal("650.00")),
-    Service("revision_electrica", "Revisión eléctrica residencial", Decimal("700.00")),
-    Service("mant_boiler", "Mantenimiento de boiler o calentador", Decimal("750.00")),
+    Service("mant_aire", "Mantenimiento de aire acondicionado", Decimal("850.00"), bank_label="Mant aire acondicionado"),
+    Service("instalacion_minisplit", "Instalación de minisplit", Decimal("2500.00"), bank_label="Instalacion de minisplit"),
+    Service("plomeria_fugas", "Reparación de fugas de plomería", Decimal("650.00"), bank_label="Reparacion de fugas"),
+    Service("revision_electrica", "Revisión eléctrica residencial", Decimal("700.00"), bank_label="Revision electrica"),
+    Service("mant_boiler", "Mantenimiento de boiler o calentador", Decimal("750.00"), bank_label="Mant de boiler"),
 )
 
 _BY_CODE = {s.code: s for s in SERVICES}

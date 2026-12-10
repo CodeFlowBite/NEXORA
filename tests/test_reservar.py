@@ -262,7 +262,7 @@ def test_crear_reserva_exitosa(client, Session, fake_qr):
     assert 'id="cuenta"' in r.text and "data-vence=" in r.text and 'id="qr-box"' in r.text
     rid = re.search(r"/reservar/([0-9a-f-]{36})/estado", r.text).group(1)
 
-    assert fake_qr.calls == [{"amount": Decimal("255.00"), "concept": "Anticipo mant_aire"}]
+    assert fake_qr.calls == [{"amount": Decimal("255.00"), "concept": "Anticipo Mant aire acondicionado"}]
     with Session() as db:
         sr = db.get(ServiceRequest, uuid.UUID(rid))
         assert sr.status == RequestStatus.EN_ESPERA_PAGO
@@ -300,6 +300,68 @@ def test_el_servicio_y_el_anticipo_salen_del_catalogo(client, Session, fake_qr):
     biz = make_business(Session)
     client.post("/reservar/crear", data=form(biz, service="instalacion_minisplit"))
     assert fake_qr.calls[0]["amount"] == Decimal("750.00")  # 30 % de 2,500
+
+
+def test_el_concepto_del_banco_usa_el_nombre_del_servicio(client, Session, fake_qr):
+    biz = make_business(Session)
+    client.post("/reservar/crear", data=form(biz, service="plomeria_fugas"))
+    assert fake_qr.calls[0]["concept"] == "Anticipo Reparacion de fugas"
+
+
+def test_conceptos_del_catalogo_caben_en_40_caracteres_y_no_llevan_acentos():
+    from app.services.pricing import SERVICES
+
+    for s in SERVICES:
+        assert len(s.concept) <= 40 and s.concept.isascii() and s.concept.startswith("Anticipo "), s.code
+        assert s.concept != "Anticipo"  # siempre trae etiqueta
+
+
+# ------------------------------------------------------------------ límite de reservas por teléfono
+
+def _post_slot(client, biz, i, **over):
+    return client.post("/reservar/crear", data=form(biz, slot_id=str(biz["slots"][i]), **over))
+
+
+def test_limite_de_reservas_esperando_pago_por_telefono(client, Session, fake_qr):
+    biz = make_business(Session)
+    assert _post_slot(client, biz, 0).status_code == 200
+    assert _post_slot(client, biz, 1).status_code == 200
+    r = _post_slot(client, biz, 2)
+    assert r.status_code == 429 and "esperando pago" in r.text and r.headers["HX-Retarget"] == "#errores"
+    assert len(fake_qr.calls) == 2 and count(Session, ServiceRequest) == 2  # la tercera no creó nada
+    # otro teléfono no se ve afectado
+    assert _post_slot(client, biz, 2, customer_phone="4499999999").status_code == 200
+
+
+def test_el_limite_reconoce_el_mismo_telefono_escrito_de_otra_forma(client, Session):
+    biz = make_business(Session)
+    _post_slot(client, biz, 0)
+    _post_slot(client, biz, 1)
+    assert _post_slot(client, biz, 2, customer_phone="+52 (449) 123-45-67").status_code == 429
+
+
+def test_el_limite_se_libera_cuando_una_reserva_vence(client, Session):
+    biz = make_business(Session)
+    _post_slot(client, biz, 0)
+    _post_slot(client, biz, 1)
+    assert _post_slot(client, biz, 2).status_code == 429
+    with Session() as db:  # una de las dos reservas vence
+        res = db.scalars(select(Reservation)).first()
+        res.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
+    assert _post_slot(client, biz, 2).status_code == 200
+
+
+def test_reservas_confirmadas_no_cuentan_para_el_limite(client, Session):
+    biz = make_business(Session)
+    _post_slot(client, biz, 0)
+    _post_slot(client, biz, 1)
+    with Session() as db:  # el cliente pagó las dos
+        for res in db.scalars(select(Reservation)):
+            res.status = ReservationStatus.CONFIRMED
+            res.expires_at = None
+        db.commit()
+    assert _post_slot(client, biz, 2).status_code == 200
 
 
 # ------------------------------------------------------------------ crear reserva: validación

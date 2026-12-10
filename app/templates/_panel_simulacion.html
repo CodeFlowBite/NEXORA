@@ -1,0 +1,42 @@
+{% if simulation %}
+<section id="simulacion" class="mt-8" hx-get="/panel/simulacion" hx-trigger="every 10s, refresh-panel from:body" hx-swap="outerHTML">
+  <h2 class="text-lg font-semibold mb-1">
+    Simulación de pagos
+    <span class="ml-1 text-xs font-medium rounded-full px-2 py-0.5 bg-amber-100 text-amber-800">demo</span>
+  </h2>
+  <p class="text-xs text-slate-500 mb-3">
+    Pagos pendientes creados en modo simulación. <b>Pagar ahora</b> usa la hora actual: si la reserva ya venció,
+    queda como pago tardío. <b>Pagó a tiempo, aviso tardío</b> simula un cliente que pagó dentro del plazo pero
+    cuyo aviso llegó después.
+  </p>
+  {% if not sim_rows %}
+    <p class="text-sm text-slate-500 bg-white rounded-lg p-4 shadow-sm">No hay pagos simulados pendientes.</p>
+  {% else %}
+    <ul class="space-y-2">
+      {% for r in sim_rows %}
+      <li class="bg-white rounded-lg shadow-sm p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0 text-sm">
+            <p class="font-medium">{{ r.customer }} <span class="font-normal text-slate-500">· {{ r.phone }}</span></p>
+            <p class="text-xs text-slate-500">{{ r.service }} · ${{ "{:,.2f}".format(r.amount) }}</p>
+            <p class="text-xs mt-0.5 {% if r.tone == 'green' %}text-green-700{% elif r.tone == 'red' %}text-red-700{% else %}text-slate-500{% endif %}">{{ r.reservation_label }}</p>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <form hx-post="/panel/simulacion/{{ r.payment_id }}/pagar" hx-target="#simulacion" hx-swap="outerHTML" hx-disabled-elt="find button">
+              <input type="hidden" name="modo" value="ahora">
+              <button class="text-xs bg-slate-900 text-white rounded-lg px-3 py-1.5 disabled:opacity-50">Pagar ahora</button>
+            </form>
+            {% if r.can_pay_on_time %}
+            <form hx-post="/panel/simulacion/{{ r.payment_id }}/pagar" hx-target="#simulacion" hx-swap="outerHTML" hx-disabled-elt="find button">
+              <input type="hidden" name="modo" value="a_tiempo">
+              <button class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 bg-white disabled:opacity-50">Pagó a tiempo, aviso tardío</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+{% endif %}

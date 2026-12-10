@@ -54,10 +54,13 @@ def create_request_with_hold(
     address: str | None = None,
     requested_slot_id: uuid.UUID | None = None,
     amount_total: Decimal | None = None,
+    concept: str | None = None,
     now: datetime | None = None,
 ) -> HoldResult:
     """Crea la solicitud, aparta un técnico 10 minutos y genera el QR del anticipo.
 
+    - `concept`: texto del cobro que ve el cliente en su app bancaria (máx. 40 caracteres).
+      Si no se da, se usa "Anticipo <service_type>" como antes.
     - Sin capacidad: hace rollback de la sesión y lanza NoCapacityError.
     - Si el QR falla (CodiError): libera el hueco (reserva CANCELLED, solicitud CANCELADA)
       y vuelve a lanzar el error.
@@ -124,7 +127,7 @@ def create_request_with_hold(
             db,
             tenant_id=tenant_id,
             amount=deposit_amount,
-            concept=f"Anticipo {service_type}"[:40],
+            concept=(concept or f"Anticipo {service_type}")[:40],
             service_request_id=request.id,
             reservation_id=reservation.id,
         )

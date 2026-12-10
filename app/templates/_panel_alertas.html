@@ -1,4 +1,4 @@
-<section id="alertas" class="mb-8" hx-get="/panel/alertas" hx-trigger="every 10s" hx-swap="outerHTML">
+<section id="alertas" class="mb-8" hx-get="/panel/alertas" hx-trigger="every 10s, refresh-panel from:body" hx-swap="outerHTML">
   <h2 class="text-lg font-semibold mb-3">
     Alertas pendientes
     <span class="ml-1 text-sm font-medium rounded-full px-2 py-0.5 {% if alerts %}bg-red-100 text-red-700{% else %}bg-slate-200 text-slate-600{% endif %}">{{ alerts|length }}</span>

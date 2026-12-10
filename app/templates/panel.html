@@ -11,6 +11,13 @@
   </form>
 </div>
 
+{% if simulation %}
+<div class="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+  Modo simulación de pagos activo: los cobros no usan CoDi real. Apágalo (ENABLE_PAYMENT_SIMULATION) para cobrar de verdad.
+</div>
+{% endif %}
+
 {% include "_panel_alertas.html" %}
 {% include "_panel_reservas.html" %}
+{% include "_panel_simulacion.html" %}
 {% endblock %}
