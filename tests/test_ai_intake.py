@@ -142,3 +142,23 @@ def test_payload_enviado_al_proveedor(monkeypatch, mode, expected):
     assert sent["body"]["max_tokens"] == ai_intake.MAX_OUTPUT_TOKENS and sent["body"]["temperature"] == 0
     assert ("response_format" in sent["body"]) is expected
     assert sent["headers"]["Authorization"] == "Bearer k"
+
+
+def test_error_del_proveedor_se_registra_con_codigo_y_sin_exponerlo(monkeypatch, caplog):
+    import httpx
+
+    class Resp:
+        status_code = 403
+        text = "API key not valid"
+
+        def raise_for_status(self):
+            raise httpx.HTTPStatusError("403", request=None, response=self)
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: Resp())
+    s = ai_intake.get_settings()
+    monkeypatch.setattr(s, "ai_api_key", "secreta-123")
+    monkeypatch.setattr(s, "ai_model", "gemini-2.5-flash-lite")
+    with caplog.at_level("ERROR"), pytest.raises(AIError) as exc:
+        ai_intake.call_llm("s", "u")
+    assert "status=403" in caplog.text and "API key not valid" in caplog.text
+    assert "secreta-123" not in caplog.text and "403" not in str(exc.value)

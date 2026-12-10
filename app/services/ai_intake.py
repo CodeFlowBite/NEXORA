@@ -105,7 +105,15 @@ def call_llm(system: str, user: str) -> str:
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"]
     except Exception as exc:  # noqa: BLE001 - el detalle va al registro, no al cliente
-        logger.error("Fallo al llamar a la IA: %s", type(exc).__name__)
+        response = getattr(exc, "response", None)
+        if response is not None:
+            # Código HTTP y motivo del proveedor (no incluye datos del cliente ni la clave).
+            logger.error(
+                "Fallo al llamar a la IA: %s status=%s modelo=%s detalle=%s",
+                type(exc).__name__, response.status_code, s.ai_model, (response.text or "")[:300],
+            )
+        else:
+            logger.error("Fallo al llamar a la IA: %s modelo=%s %s", type(exc).__name__, s.ai_model, str(exc)[:200])
         raise AIError("No pude interpretar tu mensaje en este momento. Intenta de nuevo o usa el formulario.") from exc
 
 
