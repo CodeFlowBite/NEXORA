@@ -2,7 +2,10 @@
 {% block content %}
 <h1 class="text-3xl font-bold">NEXORA</h1>
 <p class="mt-2 text-slate-600">Cobra solo lo que puedes cumplir.</p>
-<a href="/reservar" class="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white">Reservar un servicio</a>
+<div class="mt-4 flex flex-wrap gap-3">
+  <a href="/reservar" class="inline-block rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white">Reservar un servicio</a>
+  <a href="/solicitar" class="inline-block rounded-lg border border-slate-900 px-4 py-2 font-semibold text-slate-900">Pedir con mis palabras</a>
+</div>
 <div class="mt-6 rounded-lg bg-white p-4 shadow">
   <p>Negocios: <b>{{ tenants }}</b> · Técnicos: <b>{{ technicians }}</b></p>
 </div>

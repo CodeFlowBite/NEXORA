@@ -1,0 +1,56 @@
+{# Pregunta del sistema por un dato faltante. Va dentro de #reserva; el estado viaja en campos ocultos. #}
+<div class="rounded-lg bg-white p-4 shadow">
+  {% if resumen %}
+  <p class="text-sm text-slate-500">Hasta ahora entendí:</p>
+  <ul class="mt-1 text-sm">
+    {% for label, value in resumen %}
+    <li><span class="text-slate-500">{{ label }}:</span> <b>{{ value }}</b></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if aviso %}
+  <p class="mt-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-800">{{ aviso }}</p>
+  {% endif %}
+
+  <form hx-post="/solicitar/responder" hx-target="#reserva" hx-swap="innerHTML" hx-disabled-elt="find button" class="mt-3">
+    <input type="hidden" name="service" value="{{ state.service }}">
+    <input type="hidden" name="requested_date" value="{{ state.requested_date }}">
+    <input type="hidden" name="slot_id" value="{{ state.slot_id }}">
+    <input type="hidden" name="customer_name" value="{{ state.customer_name }}">
+    <input type="hidden" name="customer_phone" value="{{ state.customer_phone }}">
+    <input type="hidden" name="customer_email" value="{{ state.customer_email }}">
+    <input type="hidden" name="address" value="{{ state.address }}">
+    <input type="hidden" name="description" value="{{ state.description }}">
+
+    <p class="font-semibold">{{ pregunta }}</p>
+
+    {% if campo == "service" %}
+      <div class="mt-2 flex flex-col gap-2">
+        {% for s in services %}
+        <button type="submit" name="valor" value="{{ s.code }}" class="rounded-lg border border-slate-300 px-4 py-2 text-left hover:bg-slate-100">{{ s.name }}</button>
+        {% endfor %}
+      </div>
+    {% elif campo == "slot_id" %}
+      <div class="mt-2 flex flex-wrap gap-2">
+        {% for s in slots %}
+        <button type="submit" name="valor" value="{{ s.id }}" class="rounded-lg border border-slate-300 px-4 py-2 hover:bg-slate-100">{{ s.label }}</button>
+        {% endfor %}
+      </div>
+    {% elif campo == "requested_date" %}
+      <div class="mt-2 flex gap-2">
+        <input type="date" name="valor" value="{{ default_date }}" min="{{ min_date }}" max="{{ max_date }}" required class="rounded-lg border border-slate-300 px-3 py-2">
+        <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white">Continuar</button>
+      </div>
+    {% else %}
+      <div class="mt-2 flex gap-2">
+        <input type="{{ 'tel' if campo == 'customer_phone' else 'text' }}" name="valor" required autofocus autocomplete="off" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+        <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white">Continuar</button>
+      </div>
+    {% endif %}
+  </form>
+
+  <div id="errores" class="mt-3">
+    {% if error %}<p class="rounded-lg bg-red-50 p-2 text-sm text-red-700">{{ error }}</p>{% endif %}
+  </div>
+</div>
